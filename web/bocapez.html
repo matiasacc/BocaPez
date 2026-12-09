@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b2a38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>BocaPez</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:16px;color:#111;background:#fff;font-size:13px}
+  h1{font-size:18px;margin:0 0 4px}
+  h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999}
+  .sub{color:#555;margin-bottom:10px}
+  table{border-collapse:collapse}
+  th,td{border:1px solid #bbb;padding:3px 5px;text-align:center}
+  th{background:#eee;font-weight:normal;font-size:12px}
+  input{width:56px;font-family:monospace;font-size:12px}
+  input:disabled{background:#eee;color:#aaa}
+  select{font-size:12px}
+  .row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  canvas{border:1px solid #bbb;cursor:grab;touch-action:none}
+  .mono{font-family:monospace}
+  .tpl{display:inline-block;margin:6px 10px 6px 0;vertical-align:top}
+  .notes li{margin:2px 0}
+  .warn{color:#a00}
+  button{font-size:12px}
+  .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#1b2a38;color:#fff;margin:-16px -16px 12px;padding:8px 16px}
+  .bar b{font-size:16px;margin-right:8px}
+  .bar input{width:180px;font-family:Arial}
+  .bar .ver{color:#9ab;font-size:11px;margin-left:auto}
+  .scroll{overflow-x:auto;max-width:100%}
+  canvas{max-width:100%}
+  #printHdr{display:none}
+  @media print{
+    .noprint{display:none}
+    body{margin:0}
+    .tpl{page-break-inside:avoid;display:block;margin:0 0 8mm 0}
+    #printHdr{display:block;font-size:10pt;margin:0 0 4mm 0}
+    @page{margin:10mm}
+  }
+</style>
+</head>
+<body>
+<div class="noprint">
+<div class="bar">
+  <b>BocaPez</b>
+  Proyecto: <input id="proj" value="Nodo">
+  <button id="bNuevo">Nuevo</button>
+  <button id="bAbrir">Abrir</button><input type="file" id="fAbrir" accept=".json,application/json" style="display:none">
+  <button id="bGuardar">Guardar</button>
+  <button id="bCompartir" style="display:none">Compartir</button>
+  <button id="bImprimir">Imprimir plantillas</button>
+  <span class="ver" id="ver"></span>
+</div>
+<div class="sub">Plantillas de boca de pez para tubos redondos y rectangulares. Cada tubo se corta contra los que ya están colocados (orden de montaje). El proyecto se guarda solo en este dispositivo; "Guardar" lo exporta a un archivo.</div>
+
+<h2>Cómo se ubica cada tubo</h2>
+<div class="scroll"><svg width="760" height="280" viewBox="0 0 760 280" font-family="Arial" font-size="11">
+  <!-- vista lateral -->
+  <text x="10" y="14" font-weight="bold">Vista lateral (plano X-Z)</text>
+  <rect x="30" y="140" width="330" height="26" fill="#eee" stroke="#000"/>
+  <line x1="20" y1="153" x2="375" y2="153" stroke="#000" stroke-dasharray="6,3"/>
+  <text x="365" y="148">X</text>
+  <line x1="195" y1="166" x2="195" y2="182" stroke="#000"/><text x="183" y="195">centro</text>
+  <!-- rama -->
+  <g transform="translate(250,153) rotate(-60)">
+    <rect x="13" y="-9" width="120" height="18" fill="#fff" stroke="#000"/>
+    <line x1="0" y1="0" x2="140" y2="0" stroke="#000" stroke-dasharray="6,3"/>
+  </g>
+  <path d="M 290 153 A 40 40 0 0 0 270 118.4" fill="none" stroke="#1f3b73"/>
+  <text x="292" y="132" fill="#1f3b73">θ</text>
+  <line x1="195" y1="205" x2="250" y2="205" stroke="#1f3b73"/>
+  <line x1="195" y1="200" x2="195" y2="210" stroke="#1f3b73"/><line x1="250" y1="200" x2="250" y2="210" stroke="#1f3b73"/>
+  <text x="212" y="220" fill="#1f3b73">x</text>
+  <text x="10" y="244" fill="#333">x = dónde llega, medido a lo largo del principal desde su centro</text>
+  <text x="10" y="258" fill="#333">θ = ángulo con el principal (90° perpendicular, &lt;90° inclinado hacia +X)</text>
+  <text x="10" y="272" fill="#333">L = largo del tubo, desde el eje del principal hasta su extremo libre</text>
+  <!-- vista frontal -->
+  <text x="430" y="14" font-weight="bold">Vista desde el extremo del principal (plano Y-Z)</text>
+  <circle cx="560" cy="150" r="30" fill="#eee" stroke="#000"/>
+  <line x1="560" y1="150" x2="560" y2="60" stroke="#000" stroke-dasharray="4,3"/><text x="555" y="55">Z (0°)</text>
+  <line x1="560" y1="150" x2="650" y2="150" stroke="#000" stroke-dasharray="4,3"/><text x="655" y="154">Y (90°)</text>
+  <line x1="560" y1="150" x2="616" y2="94" stroke="#000"/>
+  <path d="M 560 105 A 45 45 0 0 1 592 118" fill="none" stroke="#1f3b73"/><text x="572" y="100" fill="#1f3b73">ψ</text>
+  <text x="430" y="200" fill="#333">ψ = de qué lado del principal llega el tubo</text>
+  <text x="430" y="214" fill="#333">(0° arriba, 90° costado +Y, 180° abajo)</text>
+  <text x="430" y="228" fill="#333">e = descentrado lateral (0 = los ejes se cortan)</text>
+</svg></div>
+<div class="sub">Giro: rotación de una sección rectangular alrededor de su propio eje (0° = lado <i>b</i> mirando hacia +X).</div>
+
+<h2>Datos</h2>
+<div style="margin-bottom:6px">Unidades de posiciones y largos:
+  <select id="unit"><option value="in" selected>pulgadas</option><option value="mm">mm</option></select>
+  &nbsp; <label><input type="checkbox" id="useID" checked style="width:auto"> Calcular con la sección interior del tubo cortado (pared fina)</label>
+</div>
+<div class="scroll"><table id="tblIn"><thead></thead><tbody></tbody></table></div>
+<div style="margin-top:6px">
+  Cargar ejemplo: <select id="ejemplo"><option value="">—</option><option value="c">Cluster de fuselaje (7 tubos)</option><option value="s">Simple (3 tubos)</option></select>
+  &nbsp; <button id="btnAdd">+ Agregar tubo</button> <button id="btnDel">− Quitar último</button>
+</div>
+
+<div class="row">
+<div>
+<h2>Vista 3D</h2>
+<div style="margin-bottom:4px">
+  <button data-v="iso">Iso</button> <button data-v="xz">Frente X-Z</button> <button data-v="xy">Planta X-Y</button> <button data-v="yz">Punta Y-Z</button>
+  &nbsp; <button id="zin">+</button> <button id="zout">−</button> <button id="zfit">Ajustar</button>
+</div>
+<canvas id="cv" width="720" height="500"></canvas>
+<div style="color:#666;font-size:11px">Arrastrar: girar · Ctrl/Shift+arrastrar o botón derecho: desplazar · Rueda: zoom en el cursor · Táctil: 2 dedos zoom/desplazar</div>
+</div>
+<div>
+<h2>Visibilidad</h2>
+<div style="margin-bottom:4px"><button id="vAll">Todos</button> <button id="vNone">Solo principal</button></div>
+<table id="tblVis"><thead><tr><th>Ver</th><th>Tubo</th><th></th></tr></thead><tbody></tbody></table>
+<div style="margin-top:4px"><label><input type="checkbox" id="ghost" checked style="width:auto"> Ocultos en gris tenue</label></div>
+<div><label><input type="checkbox" id="tplVis" style="width:auto"> Plantillas solo de los visibles</label></div>
+</div>
+</div>
+
+<div class="row">
+<div style="display:none"></div>
+<div>
+<h2>Resultados</h2>
+<div class="scroll"><table id="tblOut"><thead></thead><tbody></tbody></table></div>
+<ul class="notes">
+<li>Plantilla: papel por debajo de la curva = material. Se enrolla sobre la cara exterior; la marca 0 va sobre la línea marcada en el tubo.</li>
+<li>Redondo: 0° = generatriz más cercana a +X. Rectangular: 0 = centro de la cara A; caras A-B-C-D en orden, líneas llenas = aristas.</li>
+<li>Largos medidos sobre el eje, desde el extremo libre (corte recto).</li>
+<li>Rectangular: se toman aristas vivas (no se considera el radio de esquina del tubo).</li>
+<li class="warn">Algoritmo sin validar con plantilla física. No se considera espesor del papel ni luz de soldadura.</li>
+</ul>
+</div>
+</div>
+<h2>Plantillas</h2>
+</div>
+<div id="printHdr"></div>
+<div id="plantillas"></div>
+
+<script>
+// ---------- vectores ----------
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.sqrt(dot(a,a));
+const nrm=a=>mul(a,1/len(a));
+const D2R=Math.PI/180, IN=25.4;
+
+// ---------- datos de ejemplo (internos en mm) ----------
+const MAIN0={name:'P',su:'in',shape:'R',D:1*IN,b:1*IN,h:1*IN,t:0.035*IN,L:10*IN,giro:0};
+const MAIN=Object.assign({},MAIN0);
+const BR_SIMPLE=[
+  {name:'B1',ord:1,shape:'R',D:0.75*IN,b:0.75*IN,h:0.75*IN,t:0.035*IN,th:60, ps:0, xN:0,e:0,L:6*IN,giro:0},
+  {name:'B2',ord:2,shape:'R',D:0.75*IN,b:0.75*IN,h:0.75*IN,t:0.035*IN,th:120,ps:0, xN:0,e:0,L:6*IN,giro:0},
+  {name:'B3',ord:3,shape:'Q',D:0.75*IN,b:0.75*IN,h:0.5*IN, t:0.049*IN,th:90, ps:90,xN:0,e:0,L:5*IN,giro:0},
+];
+// nodo tipo cluster de fuselaje: 7 tubos sobre el larguero
+const BR_COMPLEJO=[
+  {name:'B1',ord:1,shape:'R',D:0.75*IN,b:0.75*IN,h:0.75*IN,t:0.035*IN,th:90, ps:0,  xN:0,       e:0,        L:7*IN,giro:0},
+  {name:'B2',ord:2,shape:'R',D:0.75*IN,b:0.75*IN,h:0.75*IN,t:0.035*IN,th:45, ps:0,  xN:0,       e:0,        L:8*IN,giro:0},
+  {name:'B3',ord:3,shape:'R',D:0.625*IN,b:0.625*IN,h:0.625*IN,t:0.035*IN,th:90,ps:90,xN:0,     e:0,        L:7*IN,giro:0},
+  {name:'B4',ord:4,shape:'R',D:0.625*IN,b:0.625*IN,h:0.625*IN,t:0.035*IN,th:55,ps:50,xN:0,     e:0,        L:7*IN,giro:0},
+  {name:'B5',ord:5,shape:'R',D:0.5*IN,b:0.5*IN,h:0.5*IN,t:0.035*IN,      th:125,ps:-35,xN:0,   e:0.12*IN,  L:6*IN,giro:0},
+  {name:'B6',ord:6,su:'mm',shape:'Q',D:20,b:25,h:12.5,t:1.25,       th:90, ps:180,xN:0.6*IN,e:0,      L:4*IN,giro:0},
+  {name:'B7',ord:7,shape:'R',D:0.5*IN,b:0.5*IN,h:0.5*IN,t:0.035*IN,      th:135,ps:-90,xN:0.3*IN,e:0,      L:6*IN,giro:0},
+];
+let BR=JSON.parse(JSON.stringify(BR_COMPLEJO));
+const VIS={}; // visibilidad por nombre
+
+//GEO_START
+let T=[];
+function frame(d,n1,giro){
+  const n2=cross(d,n1), g=giro*D2R;
+  const a1=add(mul(n1,Math.cos(g)),mul(n2,Math.sin(g)));
+  return {a1,a2:cross(d,a1)};
+}
+function mk(src,A,d,n1,isMain){
+  const f=frame(d,n1,src.giro||0);
+  return {name:src.name,su:src.su||'in',shape:src.shape,D:src.D,b:src.b,h:src.h,t:src.t,L:src.L,isMain,A,d,a1:f.a1,a2:f.a2};
+}
+function build(main,br){
+  const X=[1,0,0],Z=[0,0,1];
+  T=[mk(main,[-main.L/2,0,0],X,Z,true)];
+  for(const b of [...br].sort((a,c)=>a.ord-c.ord)){
+    const th=b.th*D2R, ps=b.ps*D2R;
+    const o=[Math.cos(th),Math.sin(th)*Math.sin(ps),Math.sin(th)*Math.cos(ps)];
+    let m=cross(X,o); m=len(m)<1e-9?[0,1,0]:nrm(m);
+    const A=add(add([b.xN,0,0],mul(m,b.e)),mul(o,b.L));
+    const d=mul(o,-1);
+    let n1=sub(X,mul(d,dot(X,d)));
+    if(len(n1)<1e-9) n1=sub(Z,mul(d,dot(Z,d)));
+    T.push(mk(b,A,d,nrm(n1),false));
+  }
+  return T;
+}
+// dimensiones de la sección (out = exterior, in = interior)
+function dims(tb,which){
+  const k=which==='in'?2*tb.t:0;
+  return tb.shape==='R'?{r:tb.D/2-k/2}:{B:tb.b-k,H:tb.h-k};
+}
+function perim(tb){ return tb.shape==='R'?Math.PI*tb.D:2*(tb.b+tb.h); }
+// segmentos del perímetro rectangular, arrancando en el centro de la cara A (+a1) hacia +a2
+function rectSegs(B,H){ return [H/2,B,H,B,H/2]; }
+function rectCorners(tb){ const s=rectSegs(tb.b,tb.h),P=perim(tb); let u=0,c=[]; for(let i=0;i<4;i++){u+=s[i];c.push(u/P);} return c; }
+// punto local (q1,q2) del perímetro para la fracción p (0..1), medida sobre el perímetro exterior
+function localPt(tb,p,which){
+  p=((p%1)+1)%1;
+  if(tb.shape==='R'){ const r=dims(tb,which).r, a=2*Math.PI*p; return [r*Math.cos(a),r*Math.sin(a)]; }
+  const so=rectSegs(tb.b,tb.h), P=perim(tb); let u=p*P, i=0;
+  while(i<4&&u>so[i]){u-=so[i];i++;}
+  const f=so[i]>0?u/so[i]:0, {B,H}=dims(tb,which);
+  switch(i){
+    case 0: return [B/2, f*H/2];
+    case 1: return [B/2-f*B, H/2];
+    case 2: return [-B/2, H/2-f*H];
+    case 3: return [-B/2+f*B, -H/2];
+    default: return [B/2, -H/2+f*H/2];
+  }
+}
+function surf(tb,p,which,s){ const q=localPt(tb,p,which); return add(add(tb.A,mul(tb.d,s)),add(mul(tb.a1,q[0]),mul(tb.a2,q[1]))); }
+// fracción de perímetro de un punto sobre la superficie exterior
+function paramOf(tb,q1,q2){
+  if(tb.shape==='R'){ let a=Math.atan2(q2,q1)/(2*Math.PI); return a<0?a+1:a; }
+  const B=tb.b,H=tb.h,P=perim(tb), dx=Math.abs(B/2-Math.abs(q1)), dy=Math.abs(H/2-Math.abs(q2));
+  let u;
+  if(dx<=dy){ u = q1>0 ? (q2>=0?q2:P+q2) : H/2+B+(H/2-q2); }
+  else      { u = q2>0 ? H/2+(B/2-q1) : H/2+B+H+(q1+B/2); }
+  return u/P;
+}
+// entrada de la recta Q+s·d al sólido exterior del tubo tb
+function entry(Q,d,tb){
+  const w=sub(Q,tb.A);
+  if(tb.shape==='R'){
+    const u=tb.d, R=tb.D/2;
+    const dp=sub(d,mul(u,dot(d,u))), wp=sub(w,mul(u,dot(w,u)));
+    const a=dot(dp,dp); if(a<1e-12) return null;
+    const b=2*dot(wp,dp), c=dot(wp,wp)-R*R, disc=b*b-4*a*c;
+    if(disc<0) return null;
+    return (-b-Math.sqrt(disc))/(2*a);
+  }
+  let lo=-Infinity,hi=Infinity;
+  for(const [ax,half] of [[tb.a1,tb.b/2],[tb.a2,tb.h/2]]){
+    const q=dot(w,ax), dd=dot(d,ax);
+    if(Math.abs(dd)<1e-12){ if(Math.abs(q)>half) return null; continue; }
+    let t1=(-half-q)/dd, t2=(half-q)/dd; if(t1>t2)[t1,t2]=[t2,t1];
+    lo=Math.max(lo,t1); hi=Math.min(hi,t2);
+  }
+  return (lo<hi&&isFinite(lo))?lo:null;
+}
+function cope(k,p,which){
+  const tb=T[k], Q=surf(tb,p,which,0);
+  let best=Infinity, who=-1;
+  for(let j=0;j<k;j++){
+    const s=entry(Q,tb.d,T[j]);
+    if(s===null||s<=1e-6||s>=best) continue;
+    if(valid(j,add(Q,mul(tb.d,s)))){best=s;who=j;}
+  }
+  return {s:best,who};
+}
+function valid(j,P){
+  const tj=T[j], w=sub(P,tj.A), t=dot(w,tj.d);
+  if(tj.isMain) return t>=-1e-6&&t<=tj.L+1e-6;
+  if(t<0) return false;
+  return t<=cope(j,paramOf(tj,dot(w,tj.a1),dot(w,tj.a2)),'out').s+1e-6;
+}
+//GEO_END
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+const U=()=>$('unit').value, F=()=>U()==='in'?IN:1;
+const fmtL=v=>U()==='in'?(v/IN).toFixed(3):v.toFixed(1);
+const SEC=['D','b','h','t'], LEN=['xN','e','L'];
+function renderInputs(){
+  const u=U()==='in'?'in':'mm';
+  $('tblIn').querySelector('thead').innerHTML=`<tr><th>Tubo</th><th>Orden</th><th>Sección</th><th>Unid.<br>sección</th><th>D</th><th>b</th><th>h</th><th>t</th>
+   <th>θ [°]<br>ángulo con P</th><th>ψ [°]<br>lado</th><th>x [${u}]<br>posición</th><th>e [${u}]<br>descentrado</th><th>L [${u}]<br>largo</th><th>Giro [°]</th></tr>`;
+  const row=(b,i,isM)=>{
+    const R=b.shape==='R', su=b.su||'in';
+    const cell=(i,k,v,dis)=>{let val=v; if(SEC.includes(k)) val=+(v/(su==='in'?IN:1)).toFixed(su==='in'?4:2); else if(LEN.includes(k)) val=+(v/F()).toFixed(U()==='in'?4:2);
+      return `<td><input data-i="${i}" data-k="${k}" value="${val}" ${dis?'disabled':''}></td>`;};
+    return `<tr><td>${b.name}</td><td>${isM?'0':`<input data-i="${i}" data-k="ord" value="${b.ord}" style="width:30px">`}</td>
+     <td><select data-i="${i}" data-k="shape"><option value="R" ${R?'selected':''}>Redondo</option><option value="Q" ${R?'':'selected'}>Rectang.</option></select></td>
+     <td><select data-i="${i}" data-k="su"><option value="in" ${su==='in'?'selected':''}>in</option><option value="mm" ${su==='mm'?'selected':''}>mm</option></select></td>
+     ${cell(i,'D',b.D,!R)}${cell(i,'b',b.b,R)}${cell(i,'h',b.h,R)}${cell(i,'t',b.t,false)}
+     ${isM?'<td>-</td><td>-</td><td>-</td><td>-</td>':cell(i,'th',b.th)+cell(i,'ps',b.ps)+cell(i,'xN',b.xN)+cell(i,'e',b.e)}
+     ${cell(i,'L',b.L)}${cell(i,'giro',b.giro||0,R)}</tr>`;
+  };
+  $('tblIn').querySelector('tbody').innerHTML=row(MAIN,-1,true)+BR.map((b,i)=>row(b,i,false)).join('');
+}
+$('tblIn').addEventListener('input',ev=>{
+  const el=ev.target, i=+el.dataset.i, k=el.dataset.k, obj=i<0?MAIN:BR[i];
+  if(k==='shape'||k==='su'){obj[k]=el.value;renderInputs();run();return;}
+  let v=parseFloat(el.value); if(isNaN(v)) return;
+  if(SEC.includes(k)) v*=((obj.su||'in')==='in'?IN:1);
+  else if(LEN.includes(k)) v*=F();
+  obj[k]=v; run();
+});
+$('unit').addEventListener('change',()=>{renderInputs();run();});
+$('ejemplo').addEventListener('change',e=>{const v=e.target.value;if(!v)return;
+  if(!confirm('¿Reemplazar el proyecto actual por el ejemplo?')){e.target.value='';return;}
+  Object.assign(MAIN,MAIN0);BR=JSON.parse(JSON.stringify(v==='c'?BR_COMPLEJO:BR_SIMPLE));$('proj').value=v==='c'?'Ejemplo cluster':'Ejemplo simple';
+  e.target.value='';renderInputs();run();fit();});
+$('btnAdd').addEventListener('click',()=>{
+  let n=1; while(BR.some(b=>b.name==='B'+n)) n++;
+  BR.push({name:'B'+n,su:U(),ord:Math.max(0,...BR.map(b=>b.ord))+1,shape:'R',D:0.5*IN,b:0.5*IN,h:0.5*IN,t:0.035*IN,th:90,ps:0,xN:1*IN,e:0,L:5*IN,giro:0});
+  renderInputs();run();});
+$('btnDel').addEventListener('click',()=>{if(BR.length){BR.pop();renderInputs();run();}});
+let SEL=null;
+function renderVis(){
+  const names=T.map(t=>t.name);
+  $('tblVis').querySelector('tbody').innerHTML=names.map(n=>{if(VIS[n]===undefined)VIS[n]=true;
+    return `<tr style="${SEL===n?'background:#e6ecf5':''}"><td><input type="checkbox" data-n="${n}" ${VIS[n]?'checked':''} style="width:auto"></td>
+    <td style="cursor:pointer" data-sel="${n}">${n}</td><td><button data-solo="${n}">solo</button></td></tr>`;}).join('');
+}
+$('tblVis').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.n!==undefined){VIS[t.dataset.n]=t.checked;}
+  else if(t.dataset.solo){T.forEach(x=>VIS[x.name]=(x.name===t.dataset.solo||x.isMain));}
+  else if(t.dataset.sel){SEL=SEL===t.dataset.sel?null:t.dataset.sel;}
+  else return;
+  renderVis();draw();if($('tplVis').checked)templates();
+});
+$('vAll').addEventListener('click',()=>{T.forEach(x=>VIS[x.name]=true);renderVis();draw();if($('tplVis').checked)templates();});
+$('vNone').addEventListener('click',()=>{T.forEach(x=>VIS[x.name]=x.isMain);renderVis();draw();if($('tplVis').checked)templates();});
+$('ghost').addEventListener('change',draw);
+$('tplVis').addEventListener('change',templates);
+$('useID').addEventListener('change',run);
+
+let RES=[];
+// Curva de corte con paso máx. PASO_MM sobre el perímetro y refinamiento donde la interpolación lineal
+// se aparta más de TOL_MM o donde cambia el tubo contra el que se corta (quiebres).
+const PASO_MM=0.5, TOL_MM=0.01, PASO_MIN_MM=0.01;
+function curva(k,which){
+  const tb=T[k], P=perim(tb);
+  const ev=p=>{const r=cope(k,p,which);return {p,s:r.s,who:r.who};};
+  const base=samples(tb,Math.max(64,Math.ceil(P/PASO_MM)));
+  const out=[]; let a=ev(base[0]); out.push(a);
+  const ref=(a,b,d)=>{
+    if((b.p-a.p)*P<PASO_MIN_MM||d>14) return;
+    const m=ev((a.p+b.p)/2), fa=isFinite(a.s), fb=isFinite(b.s), fm=isFinite(m.s);
+    const need=(fa&&fb&&fm)?(Math.abs(m.s-(a.s+b.s)/2)>TOL_MM||a.who!==b.who):(fa!==fb||fm!==fa);
+    if(need){ ref(a,m,d+1); out.push(m); ref(m,b,d+1); }
+  };
+  for(let i=1;i<base.length;i++){ const b=ev(base[i]); ref(a,b,0); out.push(b); a=b; }
+  return out;
+}
+function samples(tb,n){
+  let ps=[]; for(let i=0;i<=n;i++) ps.push(i/n);
+  if(tb.shape!=='R'){ for(const c of rectCorners(tb)) ps.push(c-1e-9,c+1e-9); ps.sort((a,b)=>a-b); }
+  return ps;
+}
+function run(){
+  build(MAIN,BR);
+  const which=$('useID').checked?'in':'out';
+  RES=[];
+  for(let k=1;k<T.length;k++){
+    const tb=T[k], pts=curva(k,which), whoSet=new Set(); let open=false;
+    for(const q of pts){ if(!isFinite(q.s)) open=true; else whoSet.add(q.who); }
+    const ss=pts.map(q=>q.s).filter(isFinite);
+    RES.push({k,tb,pts,open,smax:Math.max(...ss),smin:Math.min(...ss),
+      who:[...whoSet].sort().map(j=>T[j].name).join(' + ')});
+  }
+  renderVis(); table(); templates(); draw(); autoguardar();
+}
+const secTxt=tb=>{const su=tb.su||'in',f=v=>su==='in'?(v/IN).toFixed(3):v.toFixed(2);return (tb.shape==='R'?`Ø${f(tb.D)} × ${f(tb.t)}`:`${f(tb.b)} × ${f(tb.h)} × ${f(tb.t)}`)+' '+su;};
+function table(){
+  const u=U()==='in'?'in':'mm';
+  $('tblOut').querySelector('thead').innerHTML=`<tr><th>Tubo</th><th>Sección</th><th>Se corta contra</th><th>Perímetro ext. [${u}]</th><th>Largo a la punta [${u}]</th><th>Largo al talón [${u}]</th><th>Profundidad boca [${u}]</th></tr>`;
+  $('tblOut').querySelector('tbody').innerHTML=RES.map(r=>`<tr><td>${r.tb.name}</td><td class="mono">${secTxt(r.tb)}</td><td>${r.who}${r.open?' <span class="warn">(no cierra)</span>':''}</td>
+   <td class="mono">${fmtL(perim(r.tb))}</td><td class="mono">${fmtL(r.smax)}</td><td class="mono">${fmtL(r.smin)}</td><td class="mono">${fmtL(r.smax-r.smin)}</td></tr>`).join('');
+}
+function templates(){
+  const box=$('plantillas'); box.innerHTML='';
+  const u=U()==='in'?'in':'mm';
+  for(const r of RES){
+    if($('tplVis').checked&&!VIS[r.tb.name]) continue;
+    const tb=r.tb, P=perim(tb), flap=8, mx=10, top=14;
+    const depth=r.smax-r.smin, base=20;
+    const W=Math.max(P+flap+2*mx,85), H=top+depth+base+34;
+    const X=p=>mx+P*p, Y=s=>top+(r.smax-s), yb=top+depth+base;
+    let d=`M ${X(0).toFixed(2)} ${yb} `;
+    for(const q of r.pts) if(isFinite(q.s)) d+=`L ${X(q.p).toFixed(2)} ${Y(q.s).toFixed(2)} `;
+    d+=`L ${X(1).toFixed(2)} ${yb} Z`;
+    let g='';
+    const vline=(p,lab,solid)=>{const x=X(p);
+      g+=`<line x1="${x}" y1="${top-2}" x2="${x}" y2="${yb}" stroke="${solid?'#000':'#777'}" stroke-width="${solid?0.25:0.2}" ${solid?'':'stroke-dasharray="1,1"'}/>`;
+      if(lab) g+=`<text x="${x}" y="${top-3}" font-size="2.6" text-anchor="middle">${lab}</text>`;};
+    if(tb.shape==='R'){ [0,.25,.5,.75,1].forEach((p,i)=>vline(p,(i*90)+'°',false)); }
+    else{
+      const c=rectCorners(tb); c.forEach(p=>vline(p,'',true));
+      vline(0,'0 (A)',false); vline(1,'0 (A)',false);
+      const mids=[(c[0]+c[1])/2,(c[1]+c[2])/2,(c[2]+c[3])/2]; ['B','C','D'].forEach((L,i)=>g+=`<text x="${X(mids[i])}" y="${top-3}" font-size="2.6" text-anchor="middle">${L}</text>`);
+    }
+    const xf=X(1);
+    g+=`<rect x="${xf}" y="${yb-base+4}" width="${flap}" height="${base-4}" fill="none" stroke="#777" stroke-width="0.2" stroke-dasharray="1.5,1"/>
+        <text x="${xf+flap/2}" y="${yb-base/2+3}" font-size="2.2" text-anchor="middle">solapa</text>`;
+    const bar=(y,lenmm,lab)=>`<line x1="${mx}" y1="${y}" x2="${mx+lenmm}" y2="${y}" stroke="#000" stroke-width="0.3"/>
+        <line x1="${mx}" y1="${y-1.5}" x2="${mx}" y2="${y+1.5}" stroke="#000" stroke-width="0.3"/>
+        <line x1="${mx+lenmm}" y1="${y-1.5}" x2="${mx+lenmm}" y2="${y+1.5}" stroke="#000" stroke-width="0.3"/>
+        <text x="${mx+lenmm+2}" y="${y+1}" font-size="2.6">${lab}</text>`;
+    g+=bar(yb+6,50,'50 mm')+(U()==='in'?bar(yb+11,2*IN,'2 in'):'');
+    const y0=yb+(U()==='in'?17:12);
+    g+=`<text x="${mx}" y="${y0}" font-size="2.8" font-weight="bold">${tb.name} · ${secTxt(tb)}</text>
+        <text x="${mx}" y="${y0+4}" font-size="2.5">Corta contra ${r.who}</text>
+        <text x="${mx}" y="${y0+8}" font-size="2.5">Perím. ${fmtL(P)} · punta ${fmtL(r.smax)} · talón ${fmtL(r.smin)} ${u}</text>
+        <text x="${mx}" y="${y0+12}" font-size="2.2" fill="#555">Imprimir al 100 %. Papel bajo la curva = material.</text>`;
+    box.insertAdjacentHTML('beforeend',`<div class="tpl"><svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H+5}mm" viewBox="0 0 ${W} ${H+5}" font-family="Arial">
+      <path d="${d}" fill="#f3f3f3" stroke="#000" stroke-width="0.3"/>${g}</svg></div>`);
+  }
+}
+
+// ---------- 3D ----------
+const cv=$('cv'), ctx=cv.getContext('2d');
+let yaw=-35*D2R, pitch=20*D2R, SC=1, PX=0, PY=0, CEN=[0,0,0];
+const VIEWS={iso:[-35,20],xz:[0,0],xy:[0,90],yz:[-90,0]};
+function rot(p){
+  const q=sub(p,CEN);
+  const x1=q[0]*Math.cos(yaw)-q[1]*Math.sin(yaw), y1=q[0]*Math.sin(yaw)+q[1]*Math.cos(yaw);
+  return [x1, q[2]*Math.cos(pitch)-y1*Math.sin(pitch)];
+}
+function proj(p){ const r=rot(p); return [cv.width/2+PX+r[0]*SC, cv.height/2+PY-r[1]*SC]; }
+function fit(){
+  if(!T.length) return;
+  let pts=[];
+  T.forEach(tb=>{ if(!VIS[tb.name]&&VIS[tb.name]!==undefined) return; pts.push(tb.A, add(tb.A,mul(tb.d,tb.L))); });
+  CEN=mul(pts.reduce((a,b)=>add(a,b),[0,0,0]),1/pts.length);
+  let mx=1e-9; pts.forEach(p=>{const r=rot(p); mx=Math.max(mx,Math.abs(r[0])/cv.width,Math.abs(r[1])/cv.height);});
+  SC=0.42/mx; PX=0; PY=0; draw();
+}
+function poly(pts,c,w){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();pts.forEach((p,i)=>{const q=proj(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.stroke();}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.font='12px Arial';
+  const ghost=$('ghost').checked;
+  T.forEach((tb,k)=>{
+    const vis=VIS[tb.name]!==false;
+    if(!vis&&!ghost) return;
+    const hi=SEL===tb.name;
+    const cG=vis?(hi?'#5a7bb5':'#999'):'#e4e4e4', cE=vis?'#555':'#e4e4e4', cC=vis?(hi?'#c03020':'#1f3b73'):'#e4e4e4', cR=vis?'#000':'#e4e4e4';
+    const wG=hi?1:0.7;
+    const gens=tb.shape==='R'?samples(tb,24).slice(0,-1):rectCorners(tb).concat([0,0.5]);
+    if(k===0){
+      for(const p of gens) poly([surf(tb,p,'out',0),surf(tb,p,'out',tb.L)],cG,wG);
+      for(const s of [0,tb.L]) poly(samples(tb,64).map(p=>surf(tb,p,'out',s)),cE,1);
+    } else {
+      for(const p of gens){const c=cope(k,p,'out').s; if(isFinite(c)) poly([surf(tb,p,'out',0),surf(tb,p,'out',c)],p===0?cR:cG,p===0?1.6:wG);}
+      poly(samples(tb,64).map(p=>surf(tb,p,'out',0)),cE,1);
+      const cur=samples(tb,240).map(p=>({p,s:cope(k,p,'out').s})).filter(q=>isFinite(q.s)).map(q=>surf(tb,q.p,'out',q.s));
+      poly(cur,cC,hi?2.4:1.6);
+    }
+    if(vis){const lp=proj(k===0?surf(tb,0,'out',tb.L):surf(tb,0,'out',0));ctx.fillStyle=hi?'#c03020':'#000';ctx.fillText(tb.name,lp[0]+4,lp[1]-2);}
+  });
+  // triedro fijo en la esquina
+  const o=[50,cv.height-50];
+  [[[1,0,0],'X'],[[0,1,0],'Y'],[[0,0,1],'Z']].forEach(([v,n])=>{
+    const x1=v[0]*Math.cos(yaw)-v[1]*Math.sin(yaw), y1=v[0]*Math.sin(yaw)+v[1]*Math.cos(yaw), sy=v[2]*Math.cos(pitch)-y1*Math.sin(pitch);
+    const e=[o[0]+x1*30,o[1]-sy*30];
+    ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(e[0],e[1]);ctx.stroke();ctx.fillStyle='#000';ctx.fillText(n,e[0]+2,e[1]);});
+  ctx.fillStyle='#555';ctx.fillText('Línea negra gruesa = referencia 0 de cada tubo · rojo = seleccionado',90,cv.height-10);
+}
+function zoomAt(f,mx,my){
+  const cx=cv.width/2+PX, cy=cv.height/2+PY;
+  PX+=(mx-cx)*(1-f); PY+=(my-cy)*(1-f); SC*=f; draw();
+}
+document.querySelectorAll('button[data-v]').forEach(b=>b.addEventListener('click',()=>{const v=VIEWS[b.dataset.v];yaw=v[0]*D2R;pitch=v[1]*D2R;fit();}));
+$('zin').onclick=()=>zoomAt(1.25,cv.width/2,cv.height/2);
+$('zout').onclick=()=>zoomAt(0.8,cv.width/2,cv.height/2);
+$('zfit').onclick=fit;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();
+  zoomAt(e.deltaY<0?1.15:1/1.15,(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height);},{passive:false});
+const PTR=new Map(); let pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PTR.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.shiftKey||e.ctrlKey||e.button===2});
+  if(PTR.size===2){const [a,b]=[...PTR.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};}});
+cv.addEventListener('pointermove',e=>{
+  const p=PTR.get(e.pointerId); if(!p) return;
+  const dx=e.clientX-p.x, dy=e.clientY-p.y;
+  if(PTR.size===2&&pinch){
+    p.x=e.clientX;p.y=e.clientY;
+    const [a,b]=[...PTR.values()], d=Math.hypot(a.x-b.x,a.y-b.y), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const r=cv.getBoundingClientRect(), k=cv.width/r.width;
+    PX+=(mx-pinch.mx)*k; PY+=(my-pinch.my)*k;
+    zoomAt(d/pinch.d,(mx-r.left)*k,(my-r.top)*k);
+    pinch={d,mx,my}; return;
+  }
+  p.x=e.clientX;p.y=e.clientY;
+  if(p.pan){const r=cv.getBoundingClientRect(),k=cv.width/r.width;PX+=dx*k;PY+=dy*k;}
+  else{yaw+=dx*0.01;pitch+=dy*0.01;pitch=Math.max(-1.57,Math.min(1.57,pitch));}
+  draw();
+});
+const up=e=>{PTR.delete(e.pointerId);if(PTR.size<2)pinch=null;};
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+
+// ---------- proyecto: guardar / abrir / imprimir ----------
+const VERSION='1.0.0';
+const AND=window.Android||null;
+const KEY='bocapez.proyecto';
+$('ver').textContent='v'+VERSION;
+if(AND) $('bCompartir').style.display='';
+function proyecto(){ return {app:'bocapez',version:VERSION,nombre:$('proj').value,unidad:U(),interior:$('useID').checked,principal:MAIN,tubos:BR}; }
+function cargar(o){
+  if(!o||o.app!=='bocapez'||!o.principal||!Array.isArray(o.tubos)) throw new Error('No es un proyecto de BocaPez');
+  Object.keys(MAIN).forEach(k=>delete MAIN[k]); Object.assign(MAIN,MAIN0,o.principal);
+  BR=o.tubos; $('proj').value=o.nombre||'Nodo'; $('unit').value=o.unidad==='mm'?'mm':'in'; $('useID').checked=o.interior!==false;
+  for(const k in VIS) delete VIS[k];
+}
+function autoguardar(){ try{ localStorage.setItem(KEY,JSON.stringify(proyecto())); }catch(e){} }
+function nombreArchivo(ext){ return ($('proj').value||'proyecto').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'_')+ext; }
+function descargar(nombre,txt,mime){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:mime})); a.download=nombre;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+$('bGuardar').onclick=()=>{
+  const n=nombreArchivo('.bocapez.json'), txt=JSON.stringify(proyecto(),null,1);
+  if(AND){ const r=AND.guardarArchivo(n,txt,'application/json'); alert(r?'Guardado en '+r:'No se pudo guardar'); }
+  else descargar(n,txt,'application/json');
+};
+$('bCompartir').onclick=()=>{ if(AND) AND.compartir(nombreArchivo('.bocapez.json'),JSON.stringify(proyecto(),null,1),'application/json'); };
+$('bAbrir').onclick=()=>$('fAbrir').click();
+$('fAbrir').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{ cargar(JSON.parse(rd.result)); renderInputs(); run(); fit(); }catch(err){ alert('No se pudo abrir: '+err.message); } };
+  rd.readAsText(f); e.target.value='';
+};
+$('bNuevo').onclick=()=>{
+  if(!confirm('¿Empezar un proyecto nuevo? Se pierde lo que no hayas guardado en archivo.')) return;
+  cargar({app:'bocapez',nombre:'Nodo',unidad:U(),interior:true,principal:MAIN0,
+    tubos:[{name:'B1',ord:1,su:'in',shape:'R',D:0.75*IN,b:0.75*IN,h:0.75*IN,t:0.035*IN,th:90,ps:0,xN:0,e:0,L:6*IN,giro:0}]});
+  renderInputs(); run(); fit();
+};
+$('proj').addEventListener('input',autoguardar);
+function hdr(){ $('printHdr').textContent=`BocaPez v${VERSION} · ${$('proj').value} · ${new Date().toLocaleDateString('es-AR')} · Imprimir al 100 % (sin "ajustar a página") y verificar la barra de 50 mm.`; }
+window.addEventListener('beforeprint',hdr);
+$('bImprimir').onclick=()=>{
+  hdr();
+  if(AND) AND.imprimir('BocaPez - '+$('proj').value); else window.print();
+};
+try{ const g=localStorage.getItem(KEY); if(g) cargar(JSON.parse(g)); }catch(e){}
+if(!AND && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+renderInputs(); run(); fit();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+name: Publicar web
+
+# Copia web/ a la rama gh-pages; GitHub Pages la sirve en https://matiasacc.github.io/bocapez/
+# Requiere una sola vez: Settings → Pages → Build and deployment → Source: "Deploy from a branch" → rama gh-pages, carpeta / (root).
+# (No usa artefactos de Actions: así no depende de la cuota de almacenamiento ni de deploy-pages.)
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publicar en la rama gh-pages
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir sitio
+          cp -r web/* sitio/
+          cp sitio/bocapez.html sitio/index.html
+          touch sitio/.nojekyll
+          cd sitio
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Web ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
