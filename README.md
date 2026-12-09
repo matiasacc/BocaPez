@@ -2,7 +2,7 @@
 
 Plantillas de boca de pez (*tube coping / fish mouth*) para tubos redondos y rectangulares: se imprimen a escala 1:1, se enrollan sobre el tubo, se marcan y se corta.
 
-- Web (PC, iPhone, Android): https://matiasacc.github.io/bocapez/ — se puede instalar como app desde el navegador y funciona sin conexión.
+- Web (PC, iPhone, Android): https://matiasacc.github.io/BocaPez/ — se puede instalar como app desde el navegador y funciona sin conexión.
 - APK Android: en *Releases*.
 
 ## Qué hace

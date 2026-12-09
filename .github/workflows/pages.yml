@@ -1,6 +1,6 @@
 name: Publicar web
 
-# Copia web/ a la rama gh-pages; GitHub Pages la sirve en https://matiasacc.github.io/bocapez/
+# Copia web/ a la rama gh-pages; GitHub Pages la sirve en https://matiasacc.github.io/BocaPez/
 # Requiere una sola vez: Settings → Pages → Build and deployment → Source: "Deploy from a branch" → rama gh-pages, carpeta / (root).
 # (No usa artefactos de Actions: así no depende de la cuota de almacenamiento ni de deploy-pages.)
 on:
